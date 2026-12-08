@@ -96,7 +96,8 @@ contextBridge.exposeInMainWorld('electron', {
     isMaximized: () => ipcRenderer.invoke('window:is-maximized'),
     startDrag: () => ipcRenderer.invoke('window:start-drag'),
     focus: () => ipcRenderer.invoke('window:focus'),
-    flashFrame: (flash = true) => ipcRenderer.invoke('window:flash-frame', flash)
+    flashFrame: (flash = true) => ipcRenderer.invoke('window:flash-frame', flash),
+    setFullscreen: (on) => ipcRenderer.invoke('window:set-fullscreen', on)
   },
   
   // Clipboard

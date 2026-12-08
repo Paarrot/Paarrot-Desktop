@@ -1196,6 +1196,13 @@ ipcMain.handle('window:unmaximize', () => {
   if (mainWindow) mainWindow.unmaximize();
 });
 
+// The DOM Fullscreen API never settles in this frameless window, so
+// fullscreen goes through the window manager instead.
+ipcMain.handle('window:set-fullscreen', (_event, on) => {
+  if (mainWindow) mainWindow.setFullScreen(Boolean(on));
+  return mainWindow?.isFullScreen() ?? false;
+});
+
 ipcMain.handle('window:close', () => {
   if (mainWindow) mainWindow.close();
 });
