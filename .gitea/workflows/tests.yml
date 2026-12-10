@@ -3,6 +3,11 @@ name: Tests
 on:
   pull_request:
 
+# A new push to the PR supersedes the in-flight run for the same ref.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   unit:
     # act_runner mounts /var/run/docker.sock into every container job, so a fork PR reaches
