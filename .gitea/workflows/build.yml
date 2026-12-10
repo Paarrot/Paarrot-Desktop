@@ -138,6 +138,25 @@ jobs:
             git push origin "$TAG_NAME"
           fi
 
+      - name: Generate release notes
+        id: notes
+        if: steps.decide.outputs.SHOULD_BUILD == 'true'
+        run: |
+          set -euo pipefail
+          TAG_NAME="${{ steps.finalize.outputs.TAG_NAME }}"
+          PREV_TAG=$(git tag --sort=-v:refname | grep -vx "$TAG_NAME" | head -1 || true)
+          NOTES=""
+          if [ -n "$PREV_TAG" ]; then
+            NOTES=$(git log "${PREV_TAG}..${TAG_NAME}" --no-merges --pretty=format:'- %s' \
+              | grep -E '^- ((feat|fix|refactor|perf):|(Bump|Update) cinny:)' \
+              | sed 's/ \[skip [a-z]*\]$//' | head -30 || true)
+          fi
+          {
+            echo "BODY<<EOF"
+            echo "${NOTES}"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Ensure Gitea release
         if: steps.decide.outputs.SHOULD_BUILD == 'true'
         env:
@@ -149,6 +168,10 @@ jobs:
           API_BASE="${{ github.server_url }}/api/v1"
           REPO="${{ github.repository }}"
 
+          BODY="${{ steps.notes.outputs.BODY }}"
+          if [ -z "${BODY}" ]; then BODY="Release ${VERSION}"; fi
+          BODY_JSON=$(jq -Rs . <<< "${BODY}")
+
           RELEASE_ID=$(curl -fsS -H "Authorization: token ${GITEA_TOKEN}" \
             "${API_BASE}/repos/${REPO}/releases/tags/${TAG_NAME}" | jq -r '.id // empty' || true)
 
@@ -157,7 +180,7 @@ jobs:
             RELEASE_ID=$(curl -fsS -X POST \
               -H "Authorization: token ${GITEA_TOKEN}" \
               -H "Content-Type: application/json" \
-              -d "{\"tag_name\": \"${TAG_NAME}\", \"name\": \"Release ${TAG_NAME}\", \"body\": \"Release ${VERSION}\", \"draft\": false, \"prerelease\": false}" \
+              -d "{\"tag_name\": \"${TAG_NAME}\", \"name\": \"Release ${TAG_NAME}\", \"body\": ${BODY_JSON}, \"draft\": false, \"prerelease\": false}" \
               "${API_BASE}/repos/${REPO}/releases" | jq -r '.id')
           fi
 
@@ -173,6 +196,10 @@ jobs:
           TAG_NAME="${{ steps.finalize.outputs.TAG_NAME }}"
           GITHUB_REPO="Paarrot/Paarrot-Desktop"
 
+          BODY="${{ steps.notes.outputs.BODY }}"
+          if [ -z "${BODY}" ]; then BODY="Release ${VERSION}"; fi
+          BODY_JSON=$(jq -Rs . <<< "${BODY}")
+
           RELEASE_ID=$(curl -fsS -H "Authorization: token ${GH_TOKEN}" \
             "https://api.github.com/repos/${GITHUB_REPO}/releases/tags/${TAG_NAME}" | jq -r '.id // empty' || true)
 
@@ -181,7 +208,7 @@ jobs:
             RELEASE_ID=$(curl -fsS -X POST \
               -H "Authorization: token ${GH_TOKEN}" \
               -H "Content-Type: application/json" \
-              -d "{\"tag_name\": \"${TAG_NAME}\", \"name\": \"Release ${TAG_NAME}\", \"body\": \"Release ${VERSION}\", \"draft\": false, \"prerelease\": false}" \
+              -d "{\"tag_name\": \"${TAG_NAME}\", \"name\": \"Release ${TAG_NAME}\", \"body\": ${BODY_JSON}, \"draft\": false, \"prerelease\": false}" \
               "https://api.github.com/repos/${GITHUB_REPO}/releases" | jq -r '.id')
           fi
 
