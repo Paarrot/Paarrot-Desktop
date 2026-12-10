@@ -8,6 +8,12 @@ on:
     tags:
       - 'v*'
 
+# A new push supersedes the in-flight run for the same ref: cancel it so
+# superseded builds stop occupying the (scarce) runners.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 # Large AppImage/exe uploads time out on Gitea's actions artifact pipeline.
 # Build jobs publish assets straight to Gitea/GitHub releases via the REST API.
 

@@ -5,6 +5,12 @@ on:
     branches:
       - main
 
+# A new push supersedes the in-flight run for the same ref: cancel it so
+# stale checks stop queuing behind builds.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   checks:
     runs-on: ubuntu-latest
